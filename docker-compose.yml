@@ -1,0 +1,20 @@
+name: gx-infra-poc
+
+services:
+  gx-api-account:
+    build:
+      context: ../gx-api-account
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      APP_PUBLIC_DASHBOARD_MESSAGE: "Hello, this is GX Bank"
+
+  gx-gateway:
+    build:
+      context: ../gx-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      - gx-api-account
