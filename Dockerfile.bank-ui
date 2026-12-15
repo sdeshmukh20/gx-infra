@@ -1,0 +1,31 @@
+FROM node:20.11.1-bookworm-slim AS build
+
+WORKDIR /app
+
+COPY gx-bank-ui/package.json gx-bank-ui/package-lock.json ./
+RUN npm ci
+
+COPY gx-bank-ui/index.html ./index.html
+COPY gx-bank-ui/vite.config.ts ./vite.config.ts
+COPY gx-bank-ui/tsconfig.json gx-bank-ui/tsconfig.app.json gx-bank-ui/tsconfig.node.json ./
+COPY gx-bank-ui/public ./public
+COPY gx-bank-ui/src ./src
+COPY gx-bank-ui/openapitools.json ./openapitools.json
+
+ARG VITE_GATEWAY_BASE_URL=http://127.0.0.1:8081
+ENV VITE_GATEWAY_BASE_URL=$VITE_GATEWAY_BASE_URL
+
+RUN npx tsc -b && npx vite build
+
+FROM node:20.11.1-bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /app/package.json /app/package-lock.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+
+EXPOSE 5173
+
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173"]
