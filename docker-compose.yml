@@ -1,0 +1,73 @@
+services:
+  gx-api-account:
+    build:
+      context: ../gx-api-account
+      dockerfile: Dockerfile
+    image: gx-api-account:ticket-006-local
+    container_name: gx-api-account-ticket-006
+    environment:
+      SERVER_PORT: 8080
+    networks:
+      - gx-app-network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  gx-gateway:
+    build:
+      context: ../gx-gateway
+      dockerfile: Dockerfile
+    image: gx-gateway:ticket-006-local
+    container_name: gx-gateway-ticket-006
+    environment:
+      GATEWAY_UPSTREAM_URI: http://gx-api-account:8080
+    depends_on:
+      gx-api-account:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_HOST_PORT:-8081}:8081"
+    networks:
+      - gx-app-network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  gx-bank-ui:
+    build:
+      context: ..
+      dockerfile: gx-infra/Dockerfile.bank-ui
+      args:
+        VITE_GATEWAY_BASE_URL: ${VITE_GATEWAY_BASE_URL:-http://127.0.0.1:8081}
+    image: gx-bank-ui:ticket-006-local
+    container_name: gx-bank-ui-ticket-006
+    depends_on:
+      gx-gateway:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_HOST_PORT:-5173}:5173"
+    networks:
+      - gx-app-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5173/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+networks:
+  gx-app-network:
+    external: true
