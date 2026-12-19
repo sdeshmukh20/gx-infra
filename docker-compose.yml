@@ -73,8 +73,6 @@ services:
     container_name: gx-mysql-keycloak-ticket-009
     environment:
       MYSQL_DATABASE: keycloak
-      MYSQL_USER: ${KEYCLOAK_DB_USER}
-      MYSQL_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     ports:
       - "${MYSQL_HOST_PUBLISH_PORT:-3307:3306}"
@@ -83,17 +81,19 @@ services:
     volumes:
       - gx-mysql-keycloak-data:/var/lib/mysql
     healthcheck:
-      test:
-        ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
       interval: 5s
       timeout: 3s
       retries: 20
       start_period: 20s
 
   gx-identity-server:
-    image: quay.io/keycloak/keycloak:26.0.5
-    container_name: gx-identity-server-ticket-009
-    command: ["start-dev", "--health-enabled=true"]
+    build:
+      context: ../gx-identity-server
+      dockerfile: Dockerfile
+    image: gx-identity-server:ticket-010
+    container_name: gx-identity-server-ticket-010
+    command: ["start-dev", "--health-enabled=true", "--import-realm"]
     environment:
       KC_DB: mysql
       KC_DB_URL: jdbc:mysql://gx-mysql-keycloak:3306/keycloak
@@ -111,7 +111,8 @@ services:
     networks:
       - gx-app-network
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready >/dev/null"]
+      test:
+        ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
       interval: 10s
       timeout: 5s
       retries: 30
