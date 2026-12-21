@@ -7,6 +7,18 @@ services:
     container_name: gx-api-account-ticket-006
     environment:
       SERVER_PORT: 8080
+      GX_BANKING_DB_URL: jdbc:mysql://gx-mysql-banking:3306/gx_banking
+      GX_BANKING_DB_NAME: gx_banking
+      GX_BANKING_DB_USERNAME: ${GX_BANKING_DB_USERNAME}
+      GX_BANKING_DB_PASSWORD: ${GX_BANKING_DB_PASSWORD}
+      KEYCLOAK_ADMIN_SERVER_URL: ${KEYCLOAK_ADMIN_SERVER_URL:-http://gx-identity-server-ticket-017:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-gxbank}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM:-master}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+    depends_on:
+      gx-mysql-banking:
+        condition: service_healthy
     networks:
       - gx-app-network
     healthcheck:
@@ -27,7 +39,7 @@ services:
     image: gx-gateway:ticket-006-local
     container_name: gx-gateway-ticket-006
     environment:
-      GATEWAY_UPSTREAM_URI: http://gx-api-account:8080
+      GATEWAY_UPSTREAM_URI: ${GATEWAY_UPSTREAM_URI:-http://gx-api-account:8080}
     depends_on:
       gx-api-account:
         condition: service_healthy
@@ -111,12 +123,32 @@ services:
     networks:
       - gx-app-network
     healthcheck:
-      test:
-        ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
       interval: 10s
       timeout: 5s
       retries: 30
       start_period: 30s
+
+  gx-mysql-banking:
+    image: mysql:8.0.44
+    container_name: gx-mysql-banking-ticket-016
+    environment:
+      MYSQL_DATABASE: gx_banking
+      MYSQL_ROOT_PASSWORD: ${GX_BANKING_DB_ROOT_PASSWORD}
+      MYSQL_USER: ${GX_BANKING_DB_USERNAME}
+      MYSQL_PASSWORD: ${GX_BANKING_DB_PASSWORD}
+    networks:
+      - gx-app-network
+    volumes:
+      - gx-mysql-banking-data:/var/lib/mysql
+    ports:
+      - "3308:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
 
 networks:
   gx-app-network:
@@ -124,3 +156,4 @@ networks:
 
 volumes:
   gx-mysql-keycloak-data:
+  gx-mysql-banking-data:
